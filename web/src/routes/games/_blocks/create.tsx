@@ -76,6 +76,8 @@ export default function CreateGame(props: { onDone: (game: Game) => void }) {
   async function onSubmit(result: CreateGameForm) {
     const req: Game = {
       ...result,
+      team_name_pattern: null,
+      team_name_pattern_hint: null,
       env_limit: result.env_limit ?? null,
       start_at: DateTime.fromSeconds(result.start_at),
       end_at: DateTime.fromSeconds(result.end_at),

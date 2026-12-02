@@ -15,6 +15,7 @@ use r2s_database::{
 };
 use r2s_migrator::Database;
 use r2s_queue::Queue;
+use regex::Regex;
 use sea_orm::TransactionTrait;
 use serde::Deserialize;
 use tower_http::request_id::RequestId;
@@ -81,6 +82,28 @@ fn ensure_team_in_game(game: &game::Model, team: &team::Model) -> Result<(), Res
   Ok(())
 }
 
+pub(super) fn name_pattern(pattern: &str) -> Result<Regex, regex::Error> {
+  Regex::new(&format!(r"\A(?:{pattern})\z")).or_else(|_| {
+    // A trailing comment in verbose mode can consume the closing group.
+    Regex::new(&format!("\\A(?:{pattern}\n)\\z"))
+  })
+}
+
+fn validate_team_name(game: &game::Model, name: &str) -> Result<(), ResponseError> {
+  let Some(pattern) = game.team_name_pattern.as_deref() else {
+    return Ok(());
+  };
+  let regex = name_pattern(pattern).map_err(|error| {
+    ResponseError::InternalServerError(format!("invalid team name pattern: {error}"))
+  })?;
+  if !regex.is_match(name) {
+    return Err(ResponseError::PreconditionFailed(format!(
+      "team name does not match the required format: {pattern}"
+    )));
+  }
+  Ok(())
+}
+
 async fn get_self_team(
   State(ref db): State<Database>, team_ext: Extension<Option<team::Model>>,
 ) -> Result<impl IntoResponse, ResponseError> {
@@ -106,6 +129,7 @@ async fn update_self_team(
   let mut team = team.ok_or_else(|| ResponseError::NotFound("team not found".to_owned()))?;
   team.name = req.name;
   team.tag = req.tag;
+  validate_team_name(&game, &team.name)?;
   team.validate()?;
   if game.archived() {
     warn!("user try to update team in archived game");
@@ -323,6 +347,7 @@ async fn create_team(
   Extension(game): Extension<game::Model>, Extension(token): Extension<auth::Token>,
   Json(req): Json<CreateTeamRequest>,
 ) -> Result<impl IntoResponse, ResponseError> {
+  validate_team_name(&game, &req.name)?;
   if game.register_at > Utc::now() {
     warn!("user try to create team before game start");
     return Err(ResponseError::PreconditionFailed(
@@ -433,6 +458,7 @@ async fn join_team(
   let team = team::get_by_token(&db.conn, game.id, &req.token)
     .await?
     .ok_or_else(|| ResponseError::NotFound("team".to_owned()))?;
+  validate_team_name(&game, &team.name)?;
   let members = team::get_members(&db.conn, team.id).await?;
   if game.team_size > 0 && members.len() >= (game.team_size as usize) {
     warn!(team_id=%team.id, team_name=%team.name, "user try to join team, but team size is full");
@@ -464,6 +490,9 @@ async fn update_team_info(
   Extension(trace): Extension<RequestId>, Json(req): Json<team::Model>,
 ) -> Result<impl IntoResponse, ResponseError> {
   ensure_team_in_game(&game, &team)?;
+  if req.name != team.name {
+    validate_team_name(&game, &req.name)?;
+  }
   req.validate()?;
   let result = team::update(
     &db.conn,
@@ -600,4 +629,25 @@ async fn query_team_by_token(
     team.into()
   };
   Ok(Json(result))
+}
+
+#[cfg(test)]
+mod tests {
+  use super::name_pattern;
+
+  #[test]
+  fn name_pattern_matches_the_entire_name() {
+    let regex = name_pattern("A|AB").unwrap();
+    assert!(regex.is_match("A"));
+    assert!(regex.is_match("AB"));
+    assert!(!regex.is_match("ABC"));
+    assert!(!regex.is_match("xAB"));
+  }
+
+  #[test]
+  fn name_pattern_accepts_verbose_patterns_with_trailing_comments() {
+    let regex = name_pattern("(?x) A|AB # team names").unwrap();
+    assert!(regex.is_match("AB"));
+    assert!(!regex.is_match("AB\n"));
+  }
 }

@@ -1,6 +1,7 @@
 import { useGame, useGameDoc } from "@api/game";
 import { useCreateTeamMutation } from "@api/team";
 import { generateRandomName } from "@lib/utils/random-names";
+import { generateRegexExample } from "@lib/utils/regex-example";
 import { createForm, maxLength, required, setValue } from "@modular-forms/solid";
 import { setTeamCoverStore } from "@routes/games/[game]/_blocks/team-cover";
 import { useNavigate, useParams } from "@solidjs/router";
@@ -79,6 +80,16 @@ export default function () {
 
   const submitLabel = createMemo(() => blockReason() ?? t("general.actions.create.title"));
   const submitDisabled = createMemo(() => createTeamMutation.isPending || !game.data || !!blockReason());
+  const teamNameExample = createMemo(() => {
+    const pattern = game.data?.team_name_pattern;
+    return pattern ? generateRegexExample(pattern) : null;
+  });
+  const teamNameHint = createMemo(() => {
+    const configured = game.data?.team_name_pattern_hint?.trim();
+    if (configured) return configured.replaceAll("{{example}}", teamNameExample() || "");
+    if (teamNameExample()) return t("team.form.name.pattern", { example: teamNameExample() || "" });
+    return game.data?.team_name_pattern ? t("team.form.name.patternUnknown") : null;
+  });
 
   function onSubmit(data: TeamCreateForm) {
     if (!game.data) return;
@@ -171,6 +182,9 @@ export default function () {
                 />
               )}
             </Field>
+            <Show when={teamNameHint()}>
+              <p class="text-sm opacity-60">{teamNameHint()}</p>
+            </Show>
             <Field name="tag" validate={[maxLength(32, t("team.form.tag.maximumLength"))]}>
               {(field, props) => (
                 <Input

@@ -11,6 +11,8 @@ pub struct Model {
   #[sea_orm(unique)]
   pub hash: String,
   pub uploader_id: i64,
+  #[serde(skip)]
+  pub private_document: bool,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

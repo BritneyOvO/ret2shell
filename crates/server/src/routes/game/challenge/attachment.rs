@@ -8,7 +8,6 @@ use axum::{
 use futures::TryStreamExt;
 use r2s_bucket::{Bucket, challenge::ChallengeBucket};
 use r2s_database::{challenge, game, team, user::Permission};
-use r2s_migrator::Database;
 use serde::{Deserialize, Serialize};
 use tokio_util::io::{ReaderStream, StreamReader};
 use tracing::{debug, info, warn};
@@ -34,6 +33,7 @@ pub(super) struct FileRequest {
   pub folder: Option<FileType>,
   pub file: Option<String>,
   pub all: Option<bool>,
+  pub url: Option<bool>,
 }
 
 #[derive(Serialize)]
@@ -43,14 +43,13 @@ pub(super) struct FileResponse {
 }
 
 pub(super) async fn get_player_attachment(
-  State(ref db): State<Database>, State(ref bucket): State<Bucket>,
-  Extension(game): Extension<game::Model>, Extension(challenge): Extension<challenge::Model>,
-  Extension(token): Extension<Token>, team_ext: Extension<Option<team::Model>>,
-  Query(query): Query<FileRequest>,
+  State(ref state): State<crate::traits::GlobalState>, Extension(game): Extension<game::Model>,
+  Extension(challenge): Extension<challenge::Model>, Extension(token): Extension<Token>,
+  team_ext: Extension<Option<team::Model>>, Query(query): Query<FileRequest>,
 ) -> Result<Response, ResponseError> {
   let team = extract_team!(game, team_ext, token);
   let gating_team_id = team.as_ref().map(|t| t.id);
-  let challenge_bucket = super::get_challenge_bucket(bucket, &game, &challenge).await?;
+  let challenge_bucket = super::get_challenge_bucket(&state.bucket, &game, &challenge).await?;
   if !is_game_admin!(token, game)
     && (query.all == Some(true) || query.folder == Some(FileType::Checker))
   {
@@ -90,7 +89,7 @@ pub(super) async fn get_player_attachment(
     // game admins are exempt from prerequisite gating
     if !is_game_admin!(token, game) {
       let unsatisfied =
-        challenge::unsatisfied_prerequisites(&db.conn, &challenge, gating_team_id, token.id)
+        challenge::unsatisfied_prerequisites(&state.db.conn, &challenge, gating_team_id, token.id)
           .await?;
       if !unsatisfied.is_empty() {
         info!(
@@ -113,6 +112,48 @@ pub(super) async fn get_player_attachment(
       FileType::Mapped => challenge_bucket.download_mapped(&file_name).await?,
       FileType::Checker => challenge_bucket.download_checker(&file_name).await?,
     };
+
+    if query.url == Some(true) {
+      let mut url = None;
+      let folder_name = match folder {
+        FileType::Static => Some("static"),
+        FileType::Mapped => Some("mapped"),
+        FileType::Checker => None,
+      };
+      if let Some(oss) = &state.attachment_oss
+        && let Some(folder_name) = folder_name
+        && let Some(repo) = challenge_bucket
+          .path
+          .parent()
+          .and_then(|path| path.parent())
+      {
+        match crate::utility::oss::file_oid(repo, &challenge_bucket.name, folder_name, &file_name)
+          .await
+        {
+          Ok(oid) => match oss.download_url(game.id, &oid, &file_name).await {
+            Ok(value) => url = value,
+            Err(_) => warn!(
+              game_id = game.id,
+              "failed to prepare OSS attachment download"
+            ),
+          },
+          Err(_) => debug!(
+            game_id = game.id,
+            "attachment is not available in the committed repository"
+          ),
+        }
+      }
+      if url.is_some() {
+        info!(file=%file_name, ?folder, "issued OSS attachment download URL");
+      }
+      return Ok(
+        (
+          [("Cache-Control", "no-store")],
+          Json(serde_json::json!({ "url": url })),
+        )
+          .into_response(),
+      );
+    }
 
     let mut header = HeaderMap::new();
     header.insert("Content-Length", file.metadata().await?.len().into());
@@ -158,13 +199,25 @@ pub(super) struct UploadChallengeAttachmentQuery {
 }
 
 pub(super) async fn upload_challenge_attachment(
-  State(bucket): State<Bucket>, Extension(token): Extension<Token>,
+  State(state): State<crate::traits::GlobalState>, Extension(token): Extension<Token>,
   Extension(game): Extension<game::Model>, Extension(challenge): Extension<challenge::Model>,
   Query(query): Query<UploadChallengeAttachmentQuery>, mut multipart: Multipart,
 ) -> Result<impl IntoResponse, ResponseError> {
   super::check_challenge_publishing(&challenge)?;
   let (game_bucket, challenge_bucket) =
-    super::get_challenge_bucket_mut(&bucket, &game, &challenge).await?;
+    super::get_challenge_bucket_mut(&state.bucket, &game, &challenge).await?;
+  let old_head = if state.attachment_oss.is_some() && query.folder != FileType::Checker {
+    game_bucket
+      .git
+      .get_head()
+      .await
+      .inspect_err(|err| {
+        warn!(game_id=game.id, error=?err, "failed to capture attachment revision for OSS sync");
+      })
+      .ok()
+  } else {
+    None
+  };
   while let Some(field) = multipart
     .next_field()
     .await
@@ -192,6 +245,13 @@ pub(super) async fn upload_challenge_attachment(
     )
     .await?;
   info!("user committed attachment files");
+
+  if let Some(old) = old_head {
+    match game_bucket.git.get_head().await {
+      Ok(new) => crate::worker::oss::enqueue(&state, &game, &old, &new, "attachment-upload").await,
+      Err(err) => warn!(game_id=game.id, error=?err, "failed to enqueue attachment OSS sync"),
+    }
+  }
 
   Ok(())
 }

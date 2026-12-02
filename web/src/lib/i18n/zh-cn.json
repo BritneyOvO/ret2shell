@@ -663,6 +663,44 @@
     "rules": {
       "title": "比赛规则"
     },
+    "writeup": {
+      "title": "提交 WP",
+      "requirements": "WP 提交要求",
+      "editRequirements": "编辑提交要求",
+      "noRequirements": "主办方暂未填写提交要求",
+      "noTeam": "请先加入队伍，再提交 WP",
+      "history": "提交记录",
+      "emptyHistory": "暂无提交记录",
+      "adminTitle": "WP 管理",
+      "submissions": "队伍 WP 提交",
+      "team": "队伍",
+      "teamId": "队伍 ID",
+      "teamName": "队伍名称",
+      "filename": "文件名",
+      "submitter": "提交者",
+      "uploadTime": "上传时间",
+      "filter": "筛选队伍 ID、名称或 WP 文件名",
+      "action": "操作",
+      "download": "下载",
+      "example": {
+        "download": "下载 WP 示例",
+        "upload": "上传 WP 示例",
+        "uploadSuccess": "WP 示例上传成功",
+        "uploadFail": "WP 示例上传失败",
+        "fetchFail": "获取 WP 示例失败"
+      },
+      "submit": {
+        "title": "提交 WP",
+        "hint": "仅支持 PDF、DOC 或 DOCX 文件",
+        "selectFile": "选择 WP 文件",
+        "previous": "最近提交：{{filename}}",
+        "success": "WP 提交成功",
+        "fail": "WP 提交失败"
+      },
+      "errors": {
+        "fetch": "获取 WP 提交失败"
+      }
+    },
     "scoreboard": {
       "title": "积分板",
       "empty": "暂无参赛队伍",
@@ -816,6 +854,14 @@
         "placeholder": "留空则默认跟随队伍人数（无限制时为 1）",
         "minimum": "容器限制不能少于 1",
         "maximum": "容器限制不能多于 99"
+      },
+      "teamNamePattern": {
+        "label": "队伍名格式正则",
+        "placeholder": "留空表示不限制，例如 ^R2S-[A-Z]{2,8}-[0-9]{3}$"
+      },
+      "teamNamePatternHint": {
+        "label": "队伍名称提示",
+        "placeholder": "留空则根据队伍名称格式自动生成提示，支持 {{example}}"
       },
       "enableTeamAudit": {
         "label": "启用队伍审核",
@@ -2250,6 +2296,8 @@
         "required": "队伍名称不能为空",
         "maximumLength": "名称最长 32 个字符",
         "placeholder": "请输入队伍名称",
+        "pattern": "队伍名称示例：{{example}}",
+        "patternUnknown": "队伍名称需符合比赛设置的格式要求",
         "chuunibyouGenerator": "中二病生成器"
       },
       "institute": {

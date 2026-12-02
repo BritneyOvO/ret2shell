@@ -663,6 +663,44 @@
     "rules": {
       "title": "大会ルール"
     },
+    "writeup": {
+      "title": "WPを提出",
+      "requirements": "WP提出要件",
+      "editRequirements": "提出要件を編集",
+      "noRequirements": "主催者はまだ提出要件を設定していません",
+      "noTeam": "WPを提出するには、先にチームに参加してください",
+      "history": "提出履歴",
+      "emptyHistory": "提出履歴はありません",
+      "adminTitle": "WP管理",
+      "submissions": "チームWP提出",
+      "team": "チーム",
+      "teamId": "チームID",
+      "teamName": "チーム名",
+      "filename": "ファイル名",
+      "submitter": "提出者",
+      "uploadTime": "アップロード日時",
+      "filter": "チームID、名前、WPファイル名で絞り込み",
+      "action": "操作",
+      "download": "ダウンロード",
+      "example": {
+        "download": "WPの例をダウンロード",
+        "upload": "WPの例をアップロード",
+        "uploadSuccess": "WPの例をアップロードしました",
+        "uploadFail": "WPの例のアップロードに失敗しました",
+        "fetchFail": "WPの例の取得に失敗しました"
+      },
+      "submit": {
+        "title": "WPを提出",
+        "hint": "PDF、DOC、DOCXのみ対応しています",
+        "selectFile": "WPファイルを選択",
+        "previous": "最新の提出：{{filename}}",
+        "success": "WPを提出しました",
+        "fail": "WPの提出に失敗しました"
+      },
+      "errors": {
+        "fetch": "WP提出の取得に失敗しました"
+      }
+    },
     "scoreboard": {
       "title": "ポイントボード",
       "empty": "参加チームなし",
@@ -816,6 +854,14 @@
         "placeholder": "空欄の場合、チーム人数に従います（無制限時は 1）",
         "minimum": "コンテナ制限は1未満であってはなりません",
         "maximum": "コンテナ制限は99を超えてはなりません"
+      },
+      "teamNamePattern": {
+        "label": "チーム名パターン正規表現",
+        "placeholder": "空欄の場合は制限なし。例 ^R2S-[A-Z]{2,8}-[0-9]{3}$"
+      },
+      "teamNamePatternHint": {
+        "label": "チーム名のヒント",
+        "placeholder": "空欄の場合はチーム名形式から自動生成します。{{example}} は例に置換されます。"
       },
       "enableTeamAudit": {
         "label": "チーム審査を有効にする",
@@ -2250,6 +2296,8 @@
         "required": "チーム名を入力してください",
         "maximumLength": "最大 32 文字まで",
         "placeholder": "チーム名を入力してください",
+        "pattern": "チーム名の例：{{example}}",
+        "patternUnknown": "チーム名は大会で設定された形式に従ってください",
         "chuunibyouGenerator": "中二病ジェネレーター"
       },
       "institute": {
