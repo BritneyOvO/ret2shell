@@ -1,13 +1,16 @@
-import { useLoginMutation, useOAuthProviders } from "@api/account";
+import { handleHttpError } from "@api";
+import { loginWithPasskey, useLoginMutation, useOAuthProviders } from "@api/account";
 import LogoAnimate from "@assets/animates/logo-animate";
 import Captcha from "@blocks/captcha";
 import { mediaPath } from "@lib/utils/media";
 import { checkSameOrigin } from "@lib/utils/url";
+import { isUserCancelled } from "@lib/utils/webauthn";
 import { createForm, minLength, pattern, required, setValue } from "@modular-forms/solid";
 import { A, useLocation, useNavigate } from "@solidjs/router";
 import { accountStore } from "@storage/account";
 import { Title } from "@storage/header";
 import { t } from "@storage/theme";
+import { addToast } from "@storage/toast";
 import Button from "@widgets/button";
 import Card from "@widgets/card";
 import Divider from "@widgets/divider";
@@ -15,7 +18,7 @@ import Input from "@widgets/input";
 import Link from "@widgets/link";
 import Popover from "@widgets/popover";
 import { DateTime } from "luxon";
-import { createSignal, For, Match, Switch } from "solid-js";
+import { createSignal, For, Match, Show, Switch } from "solid-js";
 
 type LoginForm = {
   account: string;
@@ -35,21 +38,26 @@ export default function () {
   const oauthProviders = useOAuthProviders();
 
   const [timestamp, setTimestamp] = createSignal(DateTime.now().toMillis());
+  const [passkeyPending, setPasskeyPending] = createSignal(false);
+
+  function redirectToNext() {
+    const redirectUrl = location.query.redirect;
+    if (redirectUrl) {
+      const url = checkSameOrigin(Array.isArray(redirectUrl) ? redirectUrl[0] : redirectUrl);
+      if (/^(\w+):\/\//.test(url)) {
+        navigate("/", { replace: true });
+        window.location.replace(url);
+      } else {
+        navigate(url, { replace: true });
+      }
+    } else {
+      navigate("/", { replace: true });
+    }
+  }
 
   const loginMutation = useLoginMutation({
     onSuccess: () => {
-      const redirectUrl = location.query.redirect;
-      if (redirectUrl) {
-        const url = checkSameOrigin(Array.isArray(redirectUrl) ? redirectUrl[0] : redirectUrl);
-        if (/^(\w+):\/\//.test(url)) {
-          navigate("/", { replace: true });
-          window.location.replace(url);
-        } else {
-          navigate(url, { replace: true });
-        }
-      } else {
-        navigate("/", { replace: true });
-      }
+      redirectToNext();
     },
     onError: () => {
       setTimestamp(DateTime.now().toMillis());
@@ -58,6 +66,25 @@ export default function () {
   });
   function handleLogin(result: LoginForm) {
     loginMutation.mutate(result);
+  }
+
+  async function handlePasskeyLogin() {
+    setPasskeyPending(true);
+    try {
+      await loginWithPasskey();
+      addToast({
+        level: "success",
+        description: t("account.login.status.success.message"),
+        duration: 5000,
+      });
+      redirectToNext();
+    } catch (err) {
+      if (!isUserCancelled(err)) {
+        handleHttpError(err, t("account.passkey.errors.login.title"));
+      }
+    } finally {
+      setPasskeyPending(false);
+    }
   }
   return (
     <>
@@ -167,48 +194,68 @@ export default function () {
           </Form>
           <Divider class="md:hidden" />
           <Divider class="hidden md:inline-block" direction="vertical" />
-          <div class="md:w-0 flex-1 shrink-0 flex flex-col items-center space-y-2">
+          <div class="md:w-0 flex-1 shrink-0 flex flex-col items-center">
             <div class="flex-1 flex flex-col items-center justify-center">
-              <LogoAnimate class="w-36 h-36 hidden md:inline-block my-6" />
+              <LogoAnimate class="w-36 h-36 hidden md:inline-block" />
             </div>
-            <Link class="w-full" href="/account/register">
-              {t("account.register.tips")}
-            </Link>
-            <Switch>
-              <Match when={oauthProviders.data?.filter((s) => s.portal).length === 1}>
-                {(() => {
-                  const svc = oauthProviders.data?.find((s) => s.portal);
-                  return (
-                    <Link class="w-full mt-4!" href={svc?.portal} title={svc?.name}>
-                      <img src={mediaPath(svc?.avatar)} alt={svc?.name} width={24} height={24} />
-                      <span>{svc?.name}</span>
-                    </Link>
-                  );
-                })()}
-              </Match>
-              <Match when={oauthProviders.data && oauthProviders.data.filter((s) => s.portal).length > 1}>
-                <Popover
-                  class="w-full mt-4!"
-                  btnContent={
-                    <>
-                      <span class="shrink-0 icon-[fluent--person-passkey-20-regular] w-5 h-5" />
-                      <span>{t("account.oauth.select")}</span>
-                    </>
-                  }
+            <div class="w-full flex flex-col space-y-3">
+              <Link class="w-full" href="/account/register">
+                {t("account.register.tips")}
+              </Link>
+              <Show when={typeof window.PublicKeyCredential !== "undefined"}>
+                <Button
+                  class="w-full"
+                  loading={passkeyPending()}
+                  disabled={passkeyPending()}
+                  onClick={() => handlePasskeyLogin()}
                 >
-                  <Card contentClass="p-2 flex flex-col space-y-2">
-                    <For each={oauthProviders.data?.filter((s) => s.portal)}>
-                      {(service) => (
-                        <Link class="w-full" justify="start" size="sm" href={service.portal} title={service.name} ghost>
-                          <img src={mediaPath(service.avatar)} alt={service.name} width={24} height={24} />
-                          <span>{service.name}</span>
-                        </Link>
-                      )}
-                    </For>
-                  </Card>
-                </Popover>
-              </Match>
-            </Switch>
+                  <span class="shrink-0 icon-[fluent--person-passkey-20-regular] w-5 h-5" />
+                  <span>{t("account.passkey.login.title")}</span>
+                </Button>
+              </Show>
+              <Switch>
+                <Match when={oauthProviders.data?.filter((s) => s.portal).length === 1}>
+                  {(() => {
+                    const svc = oauthProviders.data?.find((s) => s.portal);
+                    return (
+                      <Link class="w-full" href={svc?.portal} title={svc?.name}>
+                        <img src={mediaPath(svc?.avatar)} alt={svc?.name} width={24} height={24} />
+                        <span>{svc?.name}</span>
+                      </Link>
+                    );
+                  })()}
+                </Match>
+                <Match when={oauthProviders.data && oauthProviders.data.filter((s) => s.portal).length > 1}>
+                  <Popover
+                    class="w-full"
+                    btnContent={
+                      <>
+                        <span class="shrink-0 icon-[fluent--key-multiple-20-regular] w-5 h-5" />
+                        <span>{t("account.oauth.select")}</span>
+                      </>
+                    }
+                  >
+                    <Card contentClass="p-2 flex flex-col space-y-2">
+                      <For each={oauthProviders.data?.filter((s) => s.portal)}>
+                        {(service) => (
+                          <Link
+                            class="w-full"
+                            justify="start"
+                            size="sm"
+                            href={service.portal}
+                            title={service.name}
+                            ghost
+                          >
+                            <img src={mediaPath(service.avatar)} alt={service.name} width={24} height={24} />
+                            <span>{service.name}</span>
+                          </Link>
+                        )}
+                      </For>
+                    </Card>
+                  </Popover>
+                </Match>
+              </Switch>
+            </div>
           </div>
         </Card>
       </div>

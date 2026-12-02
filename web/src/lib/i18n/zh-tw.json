@@ -394,6 +394,12 @@
       "zenGame": {
         "label": "獨立比賽模式",
         "placeholder": "選擇比賽……"
+      },
+      "nonGameEnvLimit": {
+        "label": "非比賽環境上限",
+        "placeholder": "每個用戶在訓練場和已歸檔賽事中可同時運行的環境總數",
+        "minimum": "上限不能少於 1",
+        "maximum": "上限不能多於 99"
       }
     },
     "logs": {
@@ -1922,6 +1928,56 @@
         },
         "unbind": {
           "title": "解綁"
+        }
+      }
+    },
+    "passkey": {
+      "title": "通行金鑰",
+      "login": {
+        "title": "使用通行金鑰登入"
+      },
+      "form": {
+        "name": {
+          "label": "名稱",
+          "placeholder": "為這台裝置取個名字"
+        }
+      },
+      "actions": {
+        "add": {
+          "title": "新增通行金鑰"
+        },
+        "rename": {
+          "title": "重新命名"
+        },
+        "delete": {
+          "title": "刪除"
+        }
+      },
+      "info": {
+        "created_at": "新增時間",
+        "last_used_at": "最後使用",
+        "credential_id": "憑證 ID"
+      },
+      "status": {
+        "registered": "通行金鑰已新增"
+      },
+      "empty": "尚未新增通行金鑰",
+      "unnamed": "未命名",
+      "errors": {
+        "fetch": {
+          "title": "取得通行金鑰清單失敗"
+        },
+        "register": {
+          "title": "新增通行金鑰失敗"
+        },
+        "rename": {
+          "title": "重新命名通行金鑰失敗"
+        },
+        "delete": {
+          "title": "刪除通行金鑰失敗"
+        },
+        "login": {
+          "title": "通行金鑰登入失敗"
         }
       }
     },

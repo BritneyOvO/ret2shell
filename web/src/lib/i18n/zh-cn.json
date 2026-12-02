@@ -394,6 +394,12 @@
       "zenGame": {
         "label": "独立比赛模式",
         "placeholder": "选择比赛……"
+      },
+      "nonGameEnvLimit": {
+        "label": "非比赛环境上限",
+        "placeholder": "每个用户在训练场和已归档赛事中可同时运行的环境总数",
+        "minimum": "上限不能少于 1",
+        "maximum": "上限不能多于 99"
       }
     },
     "logs": {
@@ -1922,6 +1928,56 @@
         },
         "unbind": {
           "title": "解绑"
+        }
+      }
+    },
+    "passkey": {
+      "title": "通行密钥",
+      "login": {
+        "title": "使用通行密钥登录"
+      },
+      "form": {
+        "name": {
+          "label": "名称",
+          "placeholder": "为这台设备起个名字"
+        }
+      },
+      "actions": {
+        "add": {
+          "title": "添加通行密钥"
+        },
+        "rename": {
+          "title": "重命名"
+        },
+        "delete": {
+          "title": "删除"
+        }
+      },
+      "info": {
+        "created_at": "添加时间",
+        "last_used_at": "最后使用",
+        "credential_id": "凭据 ID"
+      },
+      "status": {
+        "registered": "通行密钥已添加"
+      },
+      "empty": "尚未添加通行密钥",
+      "unnamed": "未命名",
+      "errors": {
+        "fetch": {
+          "title": "获取通行密钥列表失败"
+        },
+        "register": {
+          "title": "添加通行密钥失败"
+        },
+        "rename": {
+          "title": "重命名通行密钥失败"
+        },
+        "delete": {
+          "title": "删除通行密钥失败"
+        },
+        "login": {
+          "title": "通行密钥登录失败"
         }
       }
     },
